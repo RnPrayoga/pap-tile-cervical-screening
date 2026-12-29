@@ -26,4 +26,5 @@ check = { cmd = "python --version && quarto --version", description = "Verify co
 download = { cmd = "python scripts/download_data.py", description = "Prepare public verification slide and verify SHA-256 checksum" }
 paptile = { cmd = "python scripts/run_paptile.py", depends-on = ["download"], description = "Run Pap-Tile 2D integral-image extraction and threshold sensitivity sweep" }
 analyze = { cmd = "python scripts/analyze_scenarios.py", depends-on = ["paptile"], description = "Compute WSI benchmark and YOLOv8x Scenario 1 vs 2 summaries" }
-reproduce = { depends-on = ["analyze"], description = "Rebuild all processed tiles and analysis tables from raw data" }
+report = { cmd = "quarto render reports/pap-tile-report.qmd", depends-on = ["analyze"], description = "Render the self-contained Quarto HTML report" }
+reproduce = { depends-on = ["report"], description = "Rebuild all processed tiles, analysis tables, and the Quarto report from raw data" }
