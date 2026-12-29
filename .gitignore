@@ -1,0 +1,26 @@
+# Pixi environment
+.pixi/*
+!.pixi/config.toml
+
+# Raw images, processed tiles, and generated results
+data/raw/**
+!data/raw/README.md
+data/processed/**
+!data/processed/README.md
+results/**
+!results/README.md
+runs/
+*.pt
+
+# Quarto and Jupyter outputs
+/.quarto/
+reports/*.html
+reports/*_files/
+**/*.quarto_ipynb
+.ipynb_checkpoints/
+
+# Python and OS clutter
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
