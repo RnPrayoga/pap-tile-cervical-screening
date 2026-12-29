@@ -1,0 +1,206 @@
+---
+title: "Reproducible Pap-Tile WSI Preprocessing and YOLOv8x Pseudo-Labeling Analysis"
+author: "Raden Nimi Prayoga Eka Satria"
+date: today
+format:
+  html:
+    embed-resources: true
+    toc: true
+    code-fold: true
+execute:
+  echo: false
+  warning: false
+jupyter: python3
+---
+
+```{python}
+import json
+import platform
+import subprocess
+from pathlib import Path
+
+import matplotlib
+import matplotlib.patches as mpatches
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import PIL
+from PIL import Image
+import scipy
+import seaborn as sns
+import skimage
+import yaml
+from IPython.display import Markdown, display
+
+ROOT = Path.cwd().parent if Path.cwd().name == "reports" else Path.cwd()
+cfg = yaml.safe_load((ROOT / "config" / "config.yaml").read_text())
+pt_cfg = cfg["paptile"]
+pt_summary = json.loads((ROOT / "results" / "paptile_verification_summary.json").read_text())
+coords_df = pd.read_csv(ROOT / "data" / "processed" / "tile_coordinates.csv")
+sens_df = pd.read_csv(ROOT / "results" / "paptile_threshold_sensitivity.csv")
+wsi_df = pd.read_csv(ROOT / "results" / "wsi_benchmark_summary.csv")
+sc_df = pd.read_csv(ROOT / "results" / "scenario_comparison_summary.csv")
+
+
+def show_md_table(df: pd.DataFrame) -> None:
+    headers = list(df.columns)
+    lines = [
+        "| " + " | ".join(str(h) for h in headers) + " |",
+        "| " + " | ".join(["---"] * len(headers)) + " |",
+    ]
+    for _, row in df.iterrows():
+        lines.append("| " + " | ".join(str(row[h]) for h in headers) + " |")
+    display(Markdown("\n".join(lines)))
+```
+
+## 1. Pap-Tile Public Slide Verification
+
+```{python}
+display(Markdown(
+    f"The **Pap-Tile** pipeline evaluates candidate **{pt_cfg['tile_size']}x{pt_cfg['tile_size']}** tiles "
+    f"in $O(1)$ per patch using 2D integral images with configured thresholds: "
+    f"minimum saturation = **{pt_cfg['min_saturation']}**, minimum sharp cell fraction = **{pt_cfg['min_cell_fraction']}**, "
+    f"and minimum sharpness = **{pt_cfg['min_sharpness']}**. "
+    f"On the public **{pt_summary['slide_width']}x{pt_summary['slide_height']}** verification slide, "
+    f"Pap-Tile retained **{pt_summary['retained_tiles']}/{pt_summary['total_candidates']}** tiles "
+    f"(**{pt_summary['retention_rate_pct']}%**) in **{pt_summary['runtime_sec']} s**, rejecting "
+    f"**{pt_summary['rejected_background']}** blank-background tiles and "
+    f"**{pt_summary['rejected_blur']}** out-of-focus tiles."
+))
+```
+
+```{python}
+#| label: fig-paptile-overlay
+#| fig-cap: "Pap-Tile spatial filtering overlay on the 2048x2048 public verification slide showing retained tissue tiles (green) versus rejected background (gray) and blurred (red) regions."
+#| fig-alt: "Microscopy verification grid divided into sixteen 512x512 tiles with green outlines on sharp stained tissue patches, red outlines on blurred regions, and gray dashed outlines on blank glass tiles."
+
+slide_img = np.array(Image.open(ROOT / cfg["paths"]["raw_slide"]).convert("RGB"))
+fig, ax = plt.subplots(figsize=(6.5, 6.5))
+ax.imshow(slide_img)
+
+color_map = {
+    "retained": ("#16a34a", "-"),
+    "rejected_blur": ("#dc2626", "-"),
+    "rejected_background": ("#4b5563", "--"),
+    "rejected_low_cell_fraction": ("#d97706", ":"),
+}
+
+for row in coords_df.itertuples(index=False):
+    color, ls = color_map.get(row.status, ("#111827", "-"))
+    rect = mpatches.Rectangle(
+        (row.x, row.y),
+        row.tile_size,
+        row.tile_size,
+        linewidth=3,
+        edgecolor=color,
+        linestyle=ls,
+        facecolor="none",
+    )
+    ax.add_patch(rect)
+    ax.text(
+        row.x + 24,
+        row.y + 72,
+        f"{row.tile_id}\n{row.status}",
+        color="white",
+        fontsize=8,
+        fontweight="bold",
+        bbox=dict(facecolor=color, alpha=0.8, pad=2, edgecolor="none"),
+    )
+
+ax.set_title("Pap-Tile Spatial Filtering Overlay (Public Verification Slide)")
+ax.axis("off")
+plt.tight_layout()
+plt.show()
+```
+
+## 2. Threshold Sensitivity Analysis
+
+```{python}
+show_md_table(sens_df)
+```
+
+```{python}
+#| label: fig-sensitivity
+#| fig-cap: "Pap-Tile retention rate (%) across combinations of minimum saturation and minimum sharpness thresholds."
+#| fig-alt: "Annotated heatmap of tile retention percentages across three saturation thresholds on the vertical axis and five sharpness thresholds on the horizontal axis, showing decreasing retention as thresholds tighten."
+
+pivot = sens_df.pivot(index="min_saturation", columns="min_sharpness", values="retention_rate_pct")
+fig, ax = plt.subplots(figsize=(7, 3.8))
+sns.heatmap(pivot, annot=True, fmt=".1f", cmap="YlGnBu", cbar_kws={"label": "Retention Rate (%)"}, ax=ax)
+ax.set_xlabel("Minimum Sharpness Threshold")
+ax.set_ylabel("Minimum Saturation Threshold")
+ax.set_title("Pap-Tile Threshold Sensitivity Heatmap")
+plt.tight_layout()
+plt.show()
+```
+
+## 3. Clinical WSI Benchmark Summary (Aggregate Thesis Metrics)
+
+```{python}
+display(Markdown(
+    "To preserve patient privacy, raw clinical Whole Slide Images from RS YARSI and PT PathGen are not "
+    "redistributed. The table below summarizes the aggregate Pap-Tile benchmark across the two clinical "
+    "WSI slides reported in the thesis."
+))
+show_md_table(wsi_df)
+```
+
+## 4. YOLOv8x Fine-Tuning Scenario Comparison (Scenario 1 vs Scenario 2)
+
+```{python}
+s2_row = sc_df.loc[sc_df["scenario"] == "Scenario_2"].iloc[0]
+display(Markdown(
+    f"Using pseudo-labels filtered at confidence threshold **{cfg['yolo_reference']['selected_conf_threshold']}** "
+    f"(`{cfg['yolo_reference']['model']}`, `imgsz={cfg['yolo_reference']['imgsz']}`, `batch={cfg['yolo_reference']['batch']}`), "
+    f"controlled undersampling (**Scenario 2**) reduced training time by **{s2_row['speedup_vs_s1']}x** "
+    f"and reduced class imbalance by **{s2_row['imbalance_reduction_vs_s1']}x** compared to the original "
+    f"imbalanced distribution (**Scenario 1**)."
+))
+show_md_table(sc_df)
+```
+
+```{python}
+#| label: fig-scenarios
+#| fig-cap: "Comparison of training duration (minutes) and Normal-to-Abnormal class ratio between Scenario 1 (original distribution) and Scenario 2 (controlled undersampling)."
+#| fig-alt: "Two side-by-side bar charts comparing Scenario 1 and Scenario 2, showing Scenario 2 cuts training time from 27.46 to 6.52 minutes and reduces the Normal-to-Abnormal ratio from 83.34 to 8.88."
+
+fig, axes = plt.subplots(1, 2, figsize=(8.5, 3.8))
+colors = ["#64748b", "#2563eb"]
+
+axes[0].bar(sc_df["scenario"], sc_df["training_time_min"], color=colors)
+axes[0].set_ylabel("Minutes")
+axes[0].set_title("Training Duration")
+axes[0].grid(axis="y", alpha=0.3)
+for i, v in enumerate(sc_df["training_time_min"]):
+    axes[0].text(i, v + 0.6, f"{v:.2f} m", ha="center", fontweight="bold")
+
+axes[1].bar(sc_df["scenario"], sc_df["normal_to_abnormal_ratio"], color=colors)
+axes[1].set_ylabel("Normal : Abnormal Ratio")
+axes[1].set_title("Class Imbalance Ratio")
+axes[1].grid(axis="y", alpha=0.3)
+for i, v in enumerate(sc_df["normal_to_abnormal_ratio"]):
+    axes[1].text(i, v + 2.0, f"{v:.2f} : 1", ha="center", fontweight="bold")
+
+plt.tight_layout()
+plt.show()
+```
+
+## 5. Software Versions
+
+```{python}
+quarto_ver = subprocess.check_output(["quarto", "--version"], text=True).strip()
+versions_df = pd.DataFrame([
+    {"Software": "Python", "Version": platform.python_version()},
+    {"Software": "OS / Platform", "Version": f"{platform.system()} ({platform.machine()})"},
+    {"Software": "Quarto", "Version": quarto_ver},
+    {"Software": "NumPy", "Version": np.__version__},
+    {"Software": "SciPy", "Version": scipy.__version__},
+    {"Software": "Pillow", "Version": PIL.__version__},
+    {"Software": "scikit-image", "Version": skimage.__version__},
+    {"Software": "pandas", "Version": pd.__version__},
+    {"Software": "matplotlib", "Version": matplotlib.__version__},
+    {"Software": "seaborn", "Version": sns.__version__},
+    {"Software": "PyYAML", "Version": yaml.__version__},
+])
+show_md_table(versions_df)
+```
