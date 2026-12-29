@@ -1,0 +1,4 @@
+filename	source	license	notes
+data/raw/public_cytology_slide.png	scikit-image data.immunohistochemistry() (deterministic 2048x2048 tiled benchmark slide)	CC0 / Public Domain	Public microscopy verification slide combining stained tissue, faint cells, blurred regions, and blank glass background to test Pap-Tile filters on CPU
+data/metrics/wsi_paptile_benchmark.csv	Aggregate WSI preprocessing benchmark (RS YARSI, 2 slides; thesis Table 3.1)	CC BY 4.0	Aggregate counts and runtime only; no patient images or identifiers
+data/metrics/training_scenarios_summary.csv	Aggregate YOLOv8x fine-tuning comparison (Scenario 1 vs Scenario 2)	CC BY 4.0	Aggregate patch counts, class ratios, training duration, and validation summary; no clinical images

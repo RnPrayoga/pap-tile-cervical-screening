@@ -1,0 +1,3 @@
+scenario,strategy,n_patches,normal_to_abnormal_ratio,training_time_min,notes
+Scenario_1,Original distribution,4323,83.34,27.46,Severe class imbalance; slower convergence
+Scenario_2,Controlled undersampling,489,8.88,6.52,4.2x faster; peak validation mAP@50 of 0.8409 at epoch 1
