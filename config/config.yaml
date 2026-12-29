@@ -1,0 +1,26 @@
+random_state: 42
+
+paths:
+  raw_slide: data/raw/public_cytology_slide.png
+  wsi_benchmark_csv: data/metrics/wsi_paptile_benchmark.csv
+  scenarios_csv: data/metrics/training_scenarios_summary.csv
+  processed_dir: data/processed
+  results_dir: results
+
+paptile:
+  tile_size: 512
+  stride: 512
+  downsample_factor: 4
+  min_saturation: 0.045
+  min_cell_fraction: 0.015
+  min_sharpness: 0.022
+  sensitivity_sharpness: [0.010, 0.018, 0.022, 0.030, 0.045]
+  sensitivity_saturation: [0.025, 0.045, 0.070]
+
+yolo_reference:
+  model: yolov8x
+  imgsz: 640
+  batch: 32
+  iou: 0.45
+  pseudo_label_conf_thresholds: [0.25, 0.30, 0.40, 0.50]
+  selected_conf_threshold: 0.40
