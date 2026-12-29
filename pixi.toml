@@ -1,0 +1,25 @@
+[workspace]
+name = "pap-tile-cervical-screening"
+description = "Reproducible Pap-Tile WSI preprocessing and YOLOv8x pseudo-labeling analysis pipeline for cervical cancer screening"
+authors = ["Raden Nimi Prayoga Eka Satria <prayoga13eka@gmail.com>"]
+channels = ["conda-forge"]
+platforms = ["linux-64", "osx-arm64", "osx-64", "win-64"]
+version = "0.1.0"
+
+[dependencies]
+python = "3.12.*"
+numpy = ">=1.26,<3"
+scipy = ">=1.13,<2"
+pillow = ">=10.4"
+scikit-image = ">=0.24,<1"
+pandas = ">=2.2,<3"
+matplotlib = ">=3.9,<4"
+seaborn = ">=0.13,<1"
+pyyaml = ">=6.0,<7"
+quarto = ">=1.5"
+ipykernel = ">=6.29"
+nbformat = ">=5.10"
+papermill = ">=2.6"
+
+[tasks]
+check = { cmd = "python --version && quarto --version", description = "Verify core tools are available" }
