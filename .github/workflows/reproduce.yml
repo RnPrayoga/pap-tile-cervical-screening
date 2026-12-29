@@ -1,0 +1,48 @@
+name: Reproduce
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Pixi
+        uses: prefix-dev/setup-pixi@v0.8.1
+        with:
+          pixi-version: latest
+          cache: true
+          locked: true
+
+      - name: Validate CITATION.cff
+        run: pixi exec cffconvert --validate -i CITATION.cff
+
+      - name: Run full reproduction pipeline
+        run: pixi run reproduce
+
+      - name: Verify no tracked files were modified
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "Working tree is not clean after reproduction:"
+            git status --short
+            exit 1
+          fi
+
+      - name: Upload rendered report and results
+        uses: actions/upload-artifact@v4
+        with:
+          name: pap-tile-reproduction-outputs
+          path: |
+            reports/pap-tile-report.html
+            results/paptile_verification_summary.json
+            results/paptile_threshold_sensitivity.csv
+            results/wsi_benchmark_summary.csv
+            results/scenario_comparison_summary.csv

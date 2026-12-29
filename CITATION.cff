@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+title: "Pap-Tile Cervical Screening: Reproducible WSI Preprocessing and YOLOv8x Pseudo-Labeling Analysis"
+message: "If you use this software or workflow, please cite it using the metadata from this file."
+type: software
+authors:
+  - family-names: Satria
+    given-names: Raden Nimi Prayoga Eka
+    orcid: "https://orcid.org/0009-0009-0518-1860"
+    affiliation: Universitas YARSI
+version: 1.0.0
+date-released: "2026-12-29"
+license: MIT
+repository-code: "https://github.com/RnPrayoga/pap-tile-cervical-screening"
+keywords:
+  - digital pathology
+  - cervical cancer screening
+  - whole slide image
+  - pap-tile
+  - reproducible research
